@@ -156,7 +156,7 @@ function confirmFreeze(user: UserSummary) {
   const label = user.nickname ?? '(pending activation)'
   confirm.require({
     header: 'Freeze user',
-    message: `Freeze ${label}? They won't be able to log in to Meishi or Omiyage until unfrozen.`,
+    message: `Freeze ${label}? They won't be able to log in to Meishi or any app that uses it until unfrozen.`,
     acceptLabel: 'Freeze',
     acceptProps: { severity: 'info' },
     rejectLabel: 'Cancel',

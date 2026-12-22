@@ -7,7 +7,7 @@
 ![Tests](https://img.shields.io/badge/tests-Vitest-6e9f18?logo=vitest&logoColor=white)
 ![Docker](https://img.shields.io/badge/deploy-Docker%20%7C%20Kubernetes-2496ed?logo=docker&logoColor=white)
 
-Web UI for **Meishi** (名刺, "business card"), the account service behind my self-hosted apps. One identity, one login: register, sign in and, for admins, manage the accounts that [omiyage](../omiyage-frontend) and friends rely on.
+Web UI for **Meishi** (名刺, "business card"), the account service behind my self-hosted apps. One identity, one login: register, sign in and, for admins, manage the accounts that Card Crawl and TCG Vault rely on.
 
 ## Features
 

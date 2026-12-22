@@ -178,6 +178,11 @@ function cancelRequest() {
 }
 
 onMounted(load)
+
+const APPS = [
+  { name: 'Card Crawl', url: 'https://card-crawl.gacnik.dev' },
+  { name: 'TCG Vault', url: 'https://vault.gacnik.dev' },
+]
 </script>
 
 <template>
@@ -187,16 +192,17 @@ onMounted(load)
       <span class="pill">{{ auth.isAdmin ? 'Admin' : 'Member' }}</span>
     </header>
 
-    <div class="card shop-cta">
+    <div class="card apps-card">
       <div>
-        <h2>Ready to shop?</h2>
-        <p class="muted">Omiyage is where you browse and request souvenirs to bring back.</p>
+        <h2>Your apps</h2>
+        <p class="muted">Find card shops with Card Crawl, keep your cards and decks in TCG Vault.</p>
       </div>
-      <Button as="a" class="icon-btn" href="https://omiyage.gacnik.dev" target="_blank" rel="noopener">
-        Shop at Omiyage
-        <span class="sr-only">(opens in new tab)</span>
-        <AppIcon name="arrow-up-right" :size="15" />
-      </Button>
+      <div class="app-links">
+        <Button v-for="app in APPS" :key="app.url" as="a" :href="app.url" target="_blank" rel="noopener">
+          {{ app.name }}
+          <span class="sr-only">(opens in new tab)</span>
+        </Button>
+      </div>
     </div>
 
     <form class="card" novalidate @submit.prevent="saveNickname">
@@ -376,7 +382,7 @@ onMounted(load)
 .page-head h1 {
   margin: 0;
 }
-.shop-cta {
+.apps-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -386,19 +392,24 @@ onMounted(load)
   border-color: var(--forest-deep);
   color: var(--ice);
 }
-.shop-cta h2 {
+.app-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.apps-card h2 {
   margin-bottom: 0.15rem;
   color: var(--mint);
 }
-.shop-cta .muted {
+.apps-card .muted {
   color: rgba(232, 241, 242, 0.72);
 }
-.shop-cta :deep(.p-button) {
+.apps-card :deep(.p-button) {
   background: var(--mint);
   border-color: var(--mint);
   color: var(--ink);
 }
-.shop-cta :deep(.p-button:hover) {
+.apps-card :deep(.p-button:hover) {
   background: #9fe79e;
   border-color: #9fe79e;
 }
