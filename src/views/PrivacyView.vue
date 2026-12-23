@@ -56,8 +56,8 @@
       <a href="https://card-crawl.gacnik.dev/privacy">Card Crawl</a>, so ask me if you want that removed too.
     </p>
     <p>
-      You can ask for a copy of your data, or have it corrected or deleted. Contact me through
-      <a href="https://portfolio.gacnik.dev" rel="noopener">my website</a> and I will answer within a month. You can also complain to the data
+      You can ask for a copy of your data, or have it corrected or deleted. Write to
+      <a href="mailto:support@gacnik.dev">support@gacnik.dev</a> and I will answer within a month. You can also complain to the data
       protection authority where you live.
     </p>
     <p>If this page changes, the date at the top changes too.</p>
