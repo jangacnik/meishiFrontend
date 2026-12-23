@@ -22,6 +22,7 @@ async function mountApp(role?: 'USER' | 'ADMIN', startAt = '/') {
       { path: '/', component: { template: '<p>home page</p>' } },
       { path: '/login', component: { template: '<p>login page</p>' } },
       { path: '/register', component: { template: '<p>register page</p>' } },
+      { path: '/privacy', component: { template: '<p>privacy page</p>' } },
       { path: '/admin', component: { template: '<p>admin page</p>' } },
     ],
   })
@@ -42,6 +43,12 @@ describe('App shell', () => {
 
     expect(linkTexts(wrapper)).toEqual(['Log in', 'Register'])
     expect(wrapper.text()).toContain('home page')
+  })
+
+  it('links to the privacy page from every page', async () => {
+    const { wrapper } = await mountApp()
+
+    expect(wrapper.find('footer a[href="/privacy"]').exists()).toBe(true)
   })
 
   it('keeps the redirect on the guest links of the login page', async () => {

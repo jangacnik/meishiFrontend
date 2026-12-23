@@ -79,6 +79,10 @@ function logout() {
   <main id="main" ref="main" class="main" tabindex="-1">
     <RouterView />
   </main>
+  <footer class="site-footer">
+    <p>A free hobby project, made to solve problems I have with my own card hobby.</p>
+    <RouterLink to="/privacy">About, privacy and cookies</RouterLink>
+  </footer>
 </template>
 
 <style scoped>
@@ -183,6 +187,25 @@ function logout() {
 }
 .main:focus {
   outline: none;
+}
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 1rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+.site-footer p {
+  margin: 0;
+}
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 @media (max-width: 640px) {

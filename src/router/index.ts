@@ -33,6 +33,12 @@ const router = createRouter({
       meta: { title: 'Sign in' },
     },
     {
+      path: '/privacy',
+      name: 'privacy',
+      component: () => import('../views/PrivacyView.vue'),
+      meta: { title: 'About, privacy and cookies' },
+    },
+    {
       path: '/admin',
       name: 'admin',
       component: () => import('../views/AdminView.vue'),

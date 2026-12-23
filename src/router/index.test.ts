@@ -38,6 +38,13 @@ describe('router guards', () => {
     expect((await visit('/register')).name).toBe('register')
   })
 
+  it('opens the privacy page with and without an account', async () => {
+    expect((await visit('/privacy')).name).toBe('privacy')
+    await visit('/login')
+    signIn('USER')
+    expect((await visit('/privacy')).name).toBe('privacy')
+  })
+
   it('redirects a signed-in visitor away from guest-only pages', async () => {
     signIn('USER')
 
