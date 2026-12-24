@@ -9,22 +9,21 @@ const app = read('./App.vue')
 /** jsdom/happy-dom do no layout, so the 44px tap-target rules are pinned in the source and
  *  were measured in a real browser (see the PR). */
 describe('tap targets', () => {
-  it('gives every text input a 44px minimum height', () => {
-    expect(styles).toMatch(/\.p-inputtext\s*\{[^}]*min-height:\s*2\.75rem/)
+  it('gives every text input a 48px minimum height', () => {
+    expect(styles).toMatch(/\.p-inputtext\s*\{[^}]*min-height:\s*3rem/)
   })
 
-  it('gives form submit buttons a 44px minimum height at every width', () => {
+  it('gives buttons a 44px minimum height at every width', () => {
     const outsideMedia = styles.replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*[^}]*\}/g, '')
-    expect(outsideMedia).toMatch(/\.p-button\[type='submit'\]\s*\{[^}]*min-height:\s*2\.75rem/)
+    expect(outsideMedia).toMatch(/\.p-button[^{]*\{[^}]*min-height:\s*2\.75rem/)
   })
 
-  it('gives the inline switch links under the auth forms a 44px minimum height', () => {
-    expect(styles).toMatch(/\.auth-switch a\s*\{[^}]*min-height:\s*2\.75rem/)
+  it('gives the links under the auth forms a 44px minimum height', () => {
+    expect(styles).toMatch(/\.auth-links a\s*\{[^}]*min-height:\s*2\.75rem/)
   })
 
-  it('gives the brand and header links a 44px minimum height', () => {
-    expect(app).toMatch(/\.brand\s*\{[^}]*min-height:\s*2\.75rem/)
-    expect(app).toMatch(/\.links a\s*\{[^}]*min-height:\s*2\.75rem/)
+  it('gives the menu entries a 48px minimum height', () => {
+    expect(app).toMatch(/\.dock a,\s*\.dock button\s*\{[^}]*min-height:\s*3rem/)
   })
 
   it('makes the password show/hide button a 44px target', () => {

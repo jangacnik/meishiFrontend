@@ -20,7 +20,7 @@ async function mountApp(role?: 'USER' | 'ADMIN', startAt = '/') {
     history: createMemoryHistory(),
     routes: [
       { path: '/', component: { template: '<p>home page</p>' } },
-      { path: '/login', component: { template: '<p>login page</p>' } },
+      { path: '/login', component: { template: '<p>login page</p>' }, meta: { guestOnly: true } },
       { path: '/register', component: { template: '<p>register page</p>' } },
       { path: '/privacy', component: { template: '<p>privacy page</p>' } },
       { path: '/admin', component: { template: '<p>admin page</p>' } },
@@ -33,15 +33,16 @@ async function mountApp(role?: 'USER' | 'ADMIN', startAt = '/') {
 }
 
 const linkTexts = (wrapper: Awaited<ReturnType<typeof mountApp>>['wrapper']) =>
-  wrapper.findAll('nav.links-desktop a').map((a) => a.text())
+  wrapper.findAll('nav.dock a').map((a) => a.text())
 
 beforeEach(() => localStorage.clear())
 
 describe('App shell', () => {
-  it('offers log in and register to anonymous visitors', async () => {
+  it('shows no menu to anonymous visitors, only a way to sign in', async () => {
     const { wrapper } = await mountApp()
 
-    expect(linkTexts(wrapper)).toEqual(['Log in', 'Register'])
+    expect(wrapper.find('nav.dock').exists()).toBe(false)
+    expect(wrapper.get('footer a[href="/login"]').text()).toBe('Sign in')
     expect(wrapper.text()).toContain('home page')
   })
 
@@ -51,80 +52,34 @@ describe('App shell', () => {
     expect(wrapper.find('footer a[href="/privacy"]').exists()).toBe(true)
   })
 
-  it('keeps the redirect on the guest links of the login page', async () => {
-    const { wrapper } = await mountApp(undefined, '/login?redirect=%2Foauth%2Fauthorize%3Fclient_id%3Da')
+  it('leaves the footer out on the sign-in screens, which have their own links', async () => {
+    const { wrapper } = await mountApp(undefined, '/login')
 
-    expect(wrapper.findAll('nav.links-desktop a').map((a) => a.attributes('href'))).toEqual([
-      '/login?redirect=/oauth/authorize?client_id=a',
-      '/register?redirect=/oauth/authorize?client_id=a',
-    ])
+    expect(wrapper.find('footer').exists()).toBe(false)
   })
 
-  it('shows the account link and log out for members, without the admin link', async () => {
+  it('shows the account link and sign out to members, without the admin link', async () => {
     const { wrapper } = await mountApp('USER')
 
-    expect(linkTexts(wrapper)).toEqual(['Account (sushi)'])
-    expect(wrapper.find('nav.links-desktop button').text()).toBe('Log out')
+    expect(linkTexts(wrapper)).toEqual(['Account'])
+    expect(wrapper.find('nav.dock button').text()).toBe('Sign out')
   })
 
   it('shows the Users link to admins', async () => {
     const { wrapper } = await mountApp('ADMIN')
 
-    expect(linkTexts(wrapper)).toEqual(['Account (sushi)', 'Users'])
+    expect(linkTexts(wrapper)).toEqual(['Account', 'Users'])
   })
 
-  it('logs out, clears the session and goes to the login page', async () => {
+  it('signs out, clears the session and goes to the login page', async () => {
     const { wrapper, router } = await mountApp('USER')
 
-    await wrapper.get('nav.links-desktop button').trigger('click')
+    await wrapper.get('nav.dock button').trigger('click')
     await flushPromises()
 
     expect(localStorage.getItem('meishi.token')).toBeNull()
     expect(router.currentRoute.value.path).toBe('/login')
-    expect(linkTexts(wrapper)).toEqual(['Log in', 'Register'])
-  })
-
-  it('toggles the mobile menu and closes it on Escape', async () => {
-    const { wrapper } = await mountApp('USER')
-    const toggle = wrapper.get('button.menu-btn')
-    expect(wrapper.find('nav.links-mobile').exists()).toBe(false)
-
-    await toggle.trigger('click')
-    expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(toggle.attributes('aria-label')).toBe('Close menu')
-    expect(wrapper.find('nav.links-mobile').exists()).toBe(true)
-
-    await wrapper.get('header.nav').trigger('keydown.esc')
-    expect(wrapper.find('nav.links-mobile').exists()).toBe(false)
-  })
-
-  it('closes the mobile menu after navigating', async () => {
-    const { wrapper, router } = await mountApp('ADMIN')
-    await wrapper.get('button.menu-btn').trigger('click')
-
-    await wrapper.get('nav.links-mobile a[href="/admin"]').trigger('click')
-    await flushPromises()
-
-    expect(router.currentRoute.value.path).toBe('/admin')
-    expect(wrapper.find('nav.links-mobile').exists()).toBe(false)
-  })
-
-  it('logs out from the mobile menu', async () => {
-    const { wrapper, router } = await mountApp('USER')
-    await wrapper.get('button.menu-btn').trigger('click')
-
-    await wrapper.get('nav.links-mobile button').trigger('click')
-    await flushPromises()
-
-    expect(router.currentRoute.value.path).toBe('/login')
-    expect(wrapper.find('nav.links-mobile').exists()).toBe(false)
-  })
-
-  it('shows the anonymous links in the mobile menu', async () => {
-    const { wrapper } = await mountApp()
-    await wrapper.get('button.menu-btn').trigger('click')
-
-    expect(wrapper.findAll('nav.links-mobile a').map((a) => a.text())).toEqual(['Log in', 'Register'])
+    expect(wrapper.find('nav.dock').exists()).toBe(false)
   })
 
   it('moves focus to the main region from the skip link', async () => {

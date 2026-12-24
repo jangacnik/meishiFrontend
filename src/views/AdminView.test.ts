@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
-import Select from 'primevue/select'
 import AdminView from './AdminView.vue'
 import UserActions from '../components/UserActions.vue'
 import { ApiError, type UserSummary } from '../lib/api'
@@ -53,8 +52,15 @@ async function mountAdmin(users: UserSummary[] = [admin, alice, pending, frozen,
 
 type Wrapper = Awaited<ReturnType<typeof mountAdmin>>
 
-const actionsFor = (wrapper: Wrapper, id: string) =>
-  wrapper.findAllComponents(UserActions).find((a) => a.props('user').id === id)!
+const rowButton = (wrapper: Wrapper, id: string) => {
+  const names: Record<string, string> = { self: 'boss', u2: 'alice', u3: 'Not registered yet', u4: 'frozen', u5: 'leaving' }
+  return wrapper.findAll('.row-button').find((b) => b.get('strong').text() === names[id])!
+}
+
+async function actionsFor(wrapper: Wrapper, id: string) {
+  await rowButton(wrapper, id).trigger('click')
+  return wrapper.getComponent(UserActions)
+}
 
 const button = (wrapper: Wrapper, text: string) => wrapper.findAll('button').find((b) => b.text().includes(text))!
 
@@ -77,30 +83,53 @@ beforeEach(() => {
 })
 
 describe('AdminView listing', () => {
-  it('lists every user in the table, with a placeholder for pending nicknames', async () => {
+  it('lists every user with their state and no actions', async () => {
     const wrapper = await mountAdmin()
 
-    const table = wrapper.get('.users-table').text()
-    for (const name of ['boss', 'alice', 'frozen', 'leaving', '(pending activation)']) expect(table).toContain(name)
-    expect(table).toContain('Frozen')
-    expect(table).toContain('requested')
+    expect(wrapper.findAll('.row-button').map((b) => [b.get('strong').text(), b.get('.muted').text()])).toEqual([
+      ['boss', 'Admin, joined 1 Jan 2026'],
+      ['alice', 'Member, joined 1 Jan 2026'],
+      ['Not registered yet', 'Member, invited 1 Jan 2026'],
+      ['frozen', 'Frozen, cannot sign in'],
+      ['leaving', 'Asked to be deleted on 1 Feb 2026'],
+    ])
+    expect(wrapper.findComponent(UserActions).exists()).toBe(false)
   })
 
-  it('shows the card list with status badges for narrow screens', async () => {
+  it('shows a deletion request of a frozen user too', async () => {
+    const wrapper = await mountAdmin([{ ...leaving, status: 'FROZEN' }])
+
+    expect(wrapper.get('.row-button').text()).toContain('Frozen, asked to be deleted on 1 Feb 2026')
+  })
+
+  it('opens one user at a time and closes them again', async () => {
     const wrapper = await mountAdmin()
 
-    const cards = wrapper.get('ul.users-cards')
-    expect(cards.findAll('li')).toHaveLength(5)
-    expect(cards.text()).toContain('not activated')
-    expect(cards.text()).toContain('deletion requested')
-    expect(cards.findAll('li.row-frozen')).toHaveLength(1)
+    await rowButton(wrapper, 'u2').trigger('click')
+    await rowButton(wrapper, 'u4').trigger('click')
+    expect(wrapper.findAllComponents(UserActions).map((a) => a.props('user').id)).toEqual(['u4'])
+    expect(rowButton(wrapper, 'u4').attributes('aria-expanded')).toBe('true')
+
+    await rowButton(wrapper, 'u4').trigger('click')
+    expect(wrapper.findComponent(UserActions).exists()).toBe(false)
+  })
+
+  it('finds users by part of their name, ignoring case', async () => {
+    const wrapper = await mountAdmin()
+
+    await wrapper.get('input[type="search"]').setValue(' ALI ')
+    expect(wrapper.findAll('.row-button')).toHaveLength(1)
+    expect(wrapper.text()).toContain('alice')
+
+    await wrapper.get('input[type="search"]').setValue('nobody')
+    expect(wrapper.text()).toContain('Nobody has that name.')
   })
 
   it('shows an empty state when there are no users', async () => {
     const wrapper = await mountAdmin([])
 
     expect(wrapper.text()).toContain('No users')
-    expect(wrapper.find('ul.users-cards').exists()).toBe(false)
+    expect(wrapper.find('ul.rows').exists()).toBe(false)
   })
 
   it('shows an error with a working retry when loading fails', async () => {
@@ -115,23 +144,20 @@ describe('AdminView listing', () => {
     expect(wrapper.text()).toContain('alice')
   })
 
-  it('flags only the signed-in admin as self and disables just their two role selects', async () => {
+  it('flags only the signed-in admin as self', async () => {
     const wrapper = await mountAdmin()
 
-    expect(actionsFor(wrapper, 'self').props('isSelf')).toBe(true)
-    expect(actionsFor(wrapper, 'u2').props('isSelf')).toBe(false)
-    const selects = wrapper.findAllComponents(Select)
-    expect(selects.filter((s) => s.props('disabled'))).toHaveLength(2)
+    expect((await actionsFor(wrapper, 'self')).props('isSelf')).toBe(true)
+    expect((await actionsFor(wrapper, 'u2')).props('isSelf')).toBe(false)
   })
 })
 
 describe('AdminView row actions', () => {
   it('confirms then changes a role and reloads the list', async () => {
     const wrapper = await mountAdmin()
-    const select = wrapper.findAllComponents(Select).find((s) => !s.props('disabled'))!
 
-    select.vm.$emit('update:model-value', 'ADMIN')
-    expect(lastConfirm().message).toContain('to ADMIN')
+    ;(await actionsFor(wrapper, 'u2')).vm.$emit('change-role')
+    expect(lastConfirm().message).toBe('Change alice to admin?')
     expect(api.updateUserRole).not.toHaveBeenCalled()
     await lastConfirm().accept()
 
@@ -142,13 +168,13 @@ describe('AdminView row actions', () => {
   it('confirms then freezes; unfreezes immediately', async () => {
     const wrapper = await mountAdmin()
 
-    actionsFor(wrapper, 'u2').vm.$emit('freeze')
+    ;(await actionsFor(wrapper, 'u2')).vm.$emit('freeze')
     expect(lastConfirm().message).toContain('Freeze alice?')
     await lastConfirm().accept()
     expect(api.updateUserStatus).toHaveBeenLastCalledWith(expect.any(String), 'u2', 'FROZEN')
     expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: 'Account frozen' }))
 
-    actionsFor(wrapper, 'u4').vm.$emit('unfreeze')
+    ;(await actionsFor(wrapper, 'u4')).vm.$emit('unfreeze')
     await flushPromises()
     expect(api.updateUserStatus).toHaveBeenLastCalledWith(expect.any(String), 'u4', 'ACTIVE')
     expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ summary: 'Account unfrozen' }))
@@ -157,15 +183,15 @@ describe('AdminView row actions', () => {
   it('names pending users as such in confirmations', async () => {
     const wrapper = await mountAdmin()
 
-    actionsFor(wrapper, 'u3').vm.$emit('remove')
+    ;(await actionsFor(wrapper, 'u3')).vm.$emit('remove')
 
-    expect(lastConfirm().message).toContain('(pending activation)')
+    expect(lastConfirm().message).toContain('Not registered yet')
   })
 
   it('confirms then deletes a user', async () => {
     const wrapper = await mountAdmin()
 
-    actionsFor(wrapper, 'u2').vm.$emit('remove')
+    ;(await actionsFor(wrapper, 'u2')).vm.$emit('remove')
     expect(lastConfirm().message).toContain("Delete alice? This can't be undone.")
     await lastConfirm().accept()
 
@@ -176,7 +202,7 @@ describe('AdminView row actions', () => {
   it('uses the deletion-request wording for users who asked to leave', async () => {
     const wrapper = await mountAdmin()
 
-    actionsFor(wrapper, 'u5').vm.$emit('remove')
+    ;(await actionsFor(wrapper, 'u5')).vm.$emit('remove')
 
     expect(lastConfirm().message).toContain('requested account deletion')
     expect(lastConfirm().rejectLabel).toBe('Not yet')
@@ -188,7 +214,7 @@ describe('AdminView row actions', () => {
     vi.mocked(api.deleteUser).mockRejectedValue(new ApiError('nope', 500))
     const wrapper = await mountAdmin()
 
-    actionsFor(wrapper, 'u2').vm.$emit('remove')
+    ;(await actionsFor(wrapper, 'u2')).vm.$emit('remove')
     await lastConfirm().accept()
 
     expect(toastAdd).toHaveBeenLastCalledWith(expect.objectContaining({ severity: 'error', summary: 'Failed to delete user' }))
@@ -201,7 +227,7 @@ describe('AdminView create user', () => {
     vi.mocked(api.createUser).mockResolvedValue({ id: 'new', activationKey: 'a b&c' })
     const wrapper = await mountAdmin()
 
-    await button(wrapper, 'Create user').trigger('click')
+    await button(wrapper, 'Add').trigger('click')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -214,7 +240,7 @@ describe('AdminView create user', () => {
     vi.mocked(api.createUser).mockRejectedValue(new ApiError('x', 500))
     const wrapper = await mountAdmin()
 
-    await button(wrapper, 'Create user').trigger('click')
+    await button(wrapper, 'Add').trigger('click')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -227,7 +253,7 @@ describe('AdminView create user', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     vi.mocked(api.createUser).mockResolvedValue({ id: 'new', activationKey: 'k1' })
     const wrapper = await mountAdmin()
-    await button(wrapper, 'Create user').trigger('click')
+    await button(wrapper, 'Add').trigger('click')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -243,7 +269,7 @@ describe('AdminView create user', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
     vi.mocked(api.createUser).mockResolvedValue({ id: 'new', activationKey: 'k1' })
     const wrapper = await mountAdmin()
-    await button(wrapper, 'Create user').trigger('click')
+    await button(wrapper, 'Add').trigger('click')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -256,7 +282,7 @@ describe('AdminView create user', () => {
 
 describe('AdminView edit user', () => {
   async function openEdit(wrapper: Wrapper, id = 'u2') {
-    actionsFor(wrapper, id).vm.$emit('edit')
+    ;(await actionsFor(wrapper, id)).vm.$emit('edit')
     await flushPromises()
   }
 
@@ -297,7 +323,7 @@ describe('AdminView edit user', () => {
 
 describe('AdminView set password', () => {
   async function openPassword(wrapper: Wrapper) {
-    actionsFor(wrapper, 'u2').vm.$emit('set-password')
+    ;(await actionsFor(wrapper, 'u2')).vm.$emit('set-password')
     await flushPromises()
   }
 

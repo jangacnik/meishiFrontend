@@ -85,6 +85,6 @@ describe('router guards', () => {
   it('titles pages after their route', async () => {
     await visit('/login')
 
-    expect(document.title).toBe('Log in - Meishi')
+    expect(document.title).toBe('Sign in - Meishi')
   })
 })

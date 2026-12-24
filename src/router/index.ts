@@ -18,7 +18,7 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: LoginView,
-      meta: { title: 'Log in', guestOnly: true },
+      meta: { title: 'Sign in', guestOnly: true },
     },
     {
       path: '/register',

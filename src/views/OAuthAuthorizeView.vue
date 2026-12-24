@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Message from 'primevue/message'
-import BrandMark from '../components/BrandMark.vue'
+import AuthLayout from '../components/AuthLayout.vue'
 import * as api from '../lib/api'
 import { errorMessage } from '../lib/messages'
 import { leaveTo } from '../lib/navigation'
@@ -66,30 +66,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="page auth-page">
-    <div class="auth-head">
-      <BrandMark :size="40" />
-      <h1>{{ error ? 'Cannot sign you in' : appName ? `Signing you in to ${appName}` : 'Signing you in' }}</h1>
-    </div>
+  <AuthLayout :title="error ? 'Cannot sign you in' : appName ? `Signing you in to ${appName}` : 'Signing you in'">
     <Message v-if="error" severity="error">{{ error }}</Message>
     <p v-else class="muted" role="status">One moment…</p>
-  </div>
+  </AuthLayout>
 </template>
-
-<style scoped>
-.auth-page {
-  max-width: 24rem;
-  padding-top: 3.5rem;
-}
-.auth-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  text-align: center;
-  margin-bottom: 1.25rem;
-}
-.auth-head h1 {
-  margin: 0;
-}
-</style>

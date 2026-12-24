@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import AppIcon, { type IconName } from './AppIcon.vue'
-import BrandMark from './BrandMark.vue'
 import PasswordInput from './PasswordInput.vue'
 import UserActions from './UserActions.vue'
 import type { UserSummary } from '../lib/api'
@@ -29,8 +28,7 @@ const button = (wrapper: ReturnType<typeof mountActions>, text: string) =>
 
 describe('AppIcon', () => {
   it.each<[IconName, number]>([
-    ['trash', 3],
-    ['snowflake', 2],
+    ['users', 3],
     ['check', 1],
     ['x', 2],
   ])('draws %s with %i paths', (name, paths) => {
@@ -39,24 +37,8 @@ describe('AppIcon', () => {
   })
 
   it('defaults to 14px and honours a custom size', () => {
-    expect(mount(AppIcon, { props: { name: 'key' } }).attributes('width')).toBe('14')
-    expect(mount(AppIcon, { props: { name: 'key', size: 30 } }).attributes('height')).toBe('30')
-  })
-})
-
-describe('BrandMark', () => {
-  it('draws the card mark in a 64x64 viewBox, hidden from assistive tech', () => {
-    const wrapper = mount(BrandMark)
-
-    expect(wrapper.attributes('viewBox')).toBe('0 0 64 64')
-    expect(wrapper.attributes('aria-hidden')).toBe('true')
-    expect(wrapper.findAll('rect')).toHaveLength(4)
-    expect(wrapper.findAll('circle')).toHaveLength(2)
-  })
-
-  it('sizes itself from the size prop, defaulting to 24', () => {
-    expect(mount(BrandMark).attributes('width')).toBe('24')
-    expect(mount(BrandMark, { props: { size: 40 } }).attributes('height')).toBe('40')
+    expect(mount(AppIcon, { props: { name: 'pencil' } }).attributes('width')).toBe('14')
+    expect(mount(AppIcon, { props: { name: 'pencil', size: 30 } }).attributes('height')).toBe('30')
   })
 })
 
@@ -65,7 +47,8 @@ describe('UserActions', () => {
     ['Edit', 'edit'],
     ['Set password', 'setPassword'],
     ['Freeze', 'freeze'],
-    ['Delete user', 'remove'],
+    ['Make admin', 'changeRole'],
+    ['Delete', 'remove'],
   ])('the %s button emits only %s, once', async (label, event) => {
     const wrapper = mountActions()
 
@@ -73,7 +56,7 @@ describe('UserActions', () => {
 
     expect(Object.keys(wrapper.emitted())).toEqual(expect.arrayContaining([event]))
     expect(wrapper.emitted(event)).toHaveLength(1)
-    expect(Object.keys(wrapper.emitted()).filter((name) => name === event || ['edit', 'setPassword', 'freeze', 'unfreeze', 'remove'].includes(name))).toEqual([event])
+    expect(Object.keys(wrapper.emitted()).filter((name) => name === event || ['edit', 'setPassword', 'changeRole', 'freeze', 'unfreeze', 'remove'].includes(name))).toEqual([event])
   })
 
   it('shows Unfreeze instead of Freeze for a frozen account and emits unfreeze', async () => {
@@ -85,16 +68,15 @@ describe('UserActions', () => {
     expect(wrapper.emitted('unfreeze')).toHaveLength(1)
   })
 
-  it('labels the delete button differently when deletion was requested', () => {
-    expect(mountActions({ deletionRequestedAt: '2026-02-01T00:00:00Z' }).text()).toContain('Confirm & delete user')
+  it('offers to make an admin a member', () => {
+    expect(mountActions({ role: 'ADMIN' }).text()).toContain('Make member')
   })
 
-  it('disables freeze and delete for the current user but not edit', () => {
+  it('leaves out role, freeze and delete for the current user and says why', () => {
     const wrapper = mountActions({}, { isSelf: true })
 
-    expect(button(wrapper, 'Freeze').attributes('disabled')).toBeDefined()
-    expect(button(wrapper, 'Delete user').attributes('disabled')).toBeDefined()
-    expect(button(wrapper, 'Edit').attributes('disabled')).toBeUndefined()
+    expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['Edit', 'Set password'])
+    expect(wrapper.text()).toContain('This is you.')
   })
 
   it('disables every action while busy', () => {

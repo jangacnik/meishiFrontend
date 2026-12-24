@@ -30,6 +30,7 @@ async function mountAt(component: object, path: string) {
       { path: '/', component: { template: '<div />' } },
       { path: '/login', name: 'login', component: LoginView },
       { path: '/register', name: 'register', component: RegisterView },
+      { path: '/privacy', component: { template: '<div />' } },
       { path: '/elsewhere', component: { template: '<div />' } },
     ],
   })
@@ -122,7 +123,7 @@ describe('LoginView', () => {
   it('marks the register link for the large tap target', async () => {
     const { wrapper } = await mountAt(LoginView, '/login')
 
-    expect(wrapper.get('a[href^="/register"]').element.parentElement?.classList.contains('auth-switch')).toBe(true)
+    expect(wrapper.get('a[href^="/register"]').element.parentElement?.classList.contains('auth-links')).toBe(true)
   })
 
   it('shows a credentials message on 401', async () => {
@@ -134,7 +135,7 @@ describe('LoginView', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Login failed. Check your nickname and password.')
+    expect(wrapper.text()).toContain('Sign-in failed. Check your nickname and password.')
     expect(useAuthStore().isAuthenticated).toBe(false)
   })
 
@@ -153,7 +154,7 @@ describe('LoginView', () => {
   it('tells the user when their session expired', async () => {
     const { wrapper } = await mountAt(LoginView, '/login?expired=1')
 
-    expect(wrapper.text()).toContain('Session expired. Log in again.')
+    expect(wrapper.text()).toContain('Session expired. Sign in again.')
   })
 })
 
@@ -176,6 +177,15 @@ describe('cancel link to the app that asked for the login', () => {
       client_id: 'omiyage',
       redirect_uri: 'https://omiyage.example/auth/callback',
     })
+  })
+
+  it('names the app in the login title once Meishi has validated it', async () => {
+    vi.mocked(api.getOAuthClient).mockResolvedValue({ clientId: 'omiyage', name: 'Omiyage' })
+    const { wrapper } = await mountAt(LoginView, `/login?redirect=${encodeURIComponent(authorizePath)}`)
+    expect(wrapper.get('h1').text()).toBe('Sign in')
+    await flushPromises()
+
+    expect(wrapper.get('h1').text()).toBe('Sign in to Omiyage')
   })
 
   it('does not show when Meishi rejects the client or redirect uri', async () => {
@@ -230,7 +240,7 @@ describe('RegisterView', () => {
   it('marks the login link for the large tap target', async () => {
     const { wrapper } = await mountAt(RegisterView, '/register')
 
-    expect(wrapper.get('a[href^="/login"]').element.parentElement?.classList.contains('auth-switch')).toBe(true)
+    expect(wrapper.get('a[href^="/login"]').element.parentElement?.classList.contains('auth-links')).toBe(true)
   })
 
   it('links to login with the same redirect target', async () => {

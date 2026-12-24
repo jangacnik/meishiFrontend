@@ -8,9 +8,10 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import * as api from '../lib/api'
 import { ApiError } from '../lib/api'
-import type { MeUser } from '../lib/api'
+import type { MeUser, ProfileUpdate } from '../lib/api'
 import { errorMessage } from '../lib/messages'
-import AppIcon from '../components/AppIcon.vue'
+import EditableRow from '../components/EditableRow.vue'
+import { shortDate } from '../lib/dates'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -23,6 +24,9 @@ const loading = ref(true)
 const loadError = ref<string | null>(null)
 const saving = ref(false)
 const deletionPending = ref(false)
+
+type Row = 'nickname' | 'email' | 'address' | 'password'
+const openRow = ref<Row | null>(null)
 
 const email = ref('')
 const addressLine1 = ref('')
@@ -54,6 +58,35 @@ watch(email, () => (emailError.value = null))
 watch(currentPassword, () => (currentPasswordError.value = null))
 watch(newPassword, () => (newPasswordError.value = null))
 
+const savedAddress = computed(() => {
+  const user = me.value
+  return [user?.addressLine1, user?.addressLine2, user?.postalCode, user?.city, user?.country].filter(Boolean).join(', ')
+})
+
+function open(row: Row) {
+  if (me.value) applyToForm(me.value)
+  nicknameInput.value = auth.nickname ?? ''
+  clearPasswords()
+  error.value = null
+  emailError.value = null
+  nicknameError.value = null
+  passwordError.value = null
+  currentPasswordError.value = null
+  newPasswordError.value = null
+  openRow.value = row
+}
+
+function closeRow() {
+  openRow.value = null
+}
+
+function clearPasswords() {
+  currentPassword.value = ''
+  newPassword.value = ''
+  confirmPassword.value = ''
+  passwordSubmitted.value = false
+}
+
 function applyToForm(user: MeUser) {
   email.value = user.email ?? ''
   addressLine1.value = user.addressLine1 ?? ''
@@ -77,27 +110,38 @@ async function load() {
   }
 }
 
-async function save() {
+async function saveProfile(fields: ProfileUpdate, summary: string) {
   if (!auth.token) return
   error.value = null
-  emailError.value = email.value && !/^\S+@\S+\.\S+$/.test(email.value) ? 'Enter a valid email address.' : null
-  if (emailError.value) return
   saving.value = true
   try {
-    me.value = await api.updateMe(auth.token, {
-      email: email.value,
+    me.value = await api.updateMe(auth.token, fields)
+    toast.add({ severity: 'success', summary, life: 3000 })
+    closeRow()
+  } catch (e) {
+    error.value = errorMessage(e, 'Could not save your changes.')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveEmail() {
+  emailError.value = email.value && !/^\S+@\S+\.\S+$/.test(email.value) ? 'Enter a valid email address.' : null
+  if (emailError.value) return
+  await saveProfile({ email: email.value }, 'Email saved')
+}
+
+function saveAddress() {
+  return saveProfile(
+    {
       addressLine1: addressLine1.value,
       addressLine2: addressLine2.value,
       postalCode: postalCode.value,
       city: city.value,
       country: country.value,
-    })
-    toast.add({ severity: 'success', summary: 'Profile saved', life: 3000 })
-  } catch (e) {
-    error.value = errorMessage(e, 'Could not save your profile.')
-  } finally {
-    saving.value = false
-  }
+    },
+    'Address saved',
+  )
 }
 
 async function saveNickname() {
@@ -111,7 +155,8 @@ async function saveNickname() {
   try {
     await api.updateMyNickname(auth.token, nicknameInput.value)
     auth.setNickname(nicknameInput.value)
-    toast.add({ severity: 'success', summary: 'Nickname updated', life: 3000 })
+    toast.add({ severity: 'success', summary: 'Nickname saved', life: 3000 })
+    closeRow()
   } catch (e) {
     nicknameError.value = errorMessage(e, 'Could not update your nickname.')
   } finally {
@@ -129,11 +174,8 @@ async function changePassword() {
   changingPassword.value = true
   try {
     await api.changeMyPassword(auth.token, currentPassword.value, newPassword.value)
-    currentPassword.value = ''
-    newPassword.value = ''
-    confirmPassword.value = ''
-    passwordSubmitted.value = false
     toast.add({ severity: 'success', summary: 'Password changed', life: 3000 })
+    closeRow()
   } catch (e) {
     passwordError.value =
       e instanceof ApiError && e.status === 401
@@ -164,10 +206,11 @@ async function runDeletionAction(action: (token: string) => Promise<MeUser>, suc
 
 function confirmRequestDeletion() {
   confirm.require({
-    header: 'Request account deletion',
+    header: 'Ask to delete my account',
     message: "This flags your account for an admin to review and delete. You can cancel the request any time before then.",
-    acceptLabel: 'Request deletion',
+    acceptLabel: 'Ask to delete',
     acceptProps: { severity: 'danger' },
+    rejectProps: { severity: 'secondary' },
     rejectLabel: 'Cancel',
     accept: () => runDeletionAction(api.requestDeletion, 'Deletion requested', 'Could not request deletion'),
   })
@@ -180,237 +223,240 @@ function cancelRequest() {
 onMounted(load)
 
 const APPS = [
-  { name: 'Card Crawl', url: 'https://card-crawl.gacnik.dev' },
-  { name: 'TCG Vault', url: 'https://vault.gacnik.dev' },
+  { name: 'Card Crawl', about: 'Find card shops near you', url: 'https://card-crawl.gacnik.dev' },
+  { name: 'TCG Vault', about: 'Your cards and decks', url: 'https://vault.gacnik.dev' },
 ]
 </script>
 
 <template>
-  <div class="page stack">
+  <div class="page">
     <header class="page-head">
-      <h1>Welcome, {{ auth.nickname }}</h1>
-      <span class="pill">{{ auth.isAdmin ? 'Admin' : 'Member' }}</span>
+      <h1>{{ auth.nickname }}</h1>
+      <p v-if="me" class="muted joined">{{ auth.isAdmin ? 'Admin' : 'Member' }}, joined {{ shortDate(me.createdAt) }}</p>
     </header>
 
-    <div class="card apps-card">
-      <div>
-        <h2>Your apps</h2>
-        <p class="muted">Find card shops with Card Crawl, keep your cards and decks in TCG Vault.</p>
-      </div>
-      <div class="app-links">
-        <Button v-for="app in APPS" :key="app.url" as="a" :href="app.url" target="_blank" rel="noopener">
-          {{ app.name }}
-          <span class="sr-only">(opens in new tab)</span>
-        </Button>
-      </div>
-    </div>
-
-    <form class="card" novalidate @submit.prevent="saveNickname">
-      <h2>Nickname</h2>
-      <div class="field">
-        <label for="nickname">Nickname</label>
-        <InputText
-          id="nickname"
-          v-model="nicknameInput"
-          autocomplete="off"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck="false"
-          :invalid="!!nicknameError"
-          :aria-invalid="!!nicknameError"
-          :aria-describedby="nicknameError ? 'nickname-error' : undefined"
-        />
-        <Message v-if="nicknameError" id="nickname-error" severity="error" size="small" variant="simple">
-          {{ nicknameError }}
-        </Message>
-      </div>
-      <Button type="submit" label="Save nickname" :loading="savingNickname" />
-    </form>
-
-    <p v-if="loading" class="muted">Loading profile...</p>
+    <p v-if="loading" class="muted" role="status">Loading your account…</p>
     <Message v-else-if="loadError" severity="error">
       {{ loadError }}
-      <Button label="Retry" size="small" severity="secondary" @click="load" />
+      <Button label="Retry" severity="secondary" @click="load" />
     </Message>
-    <template v-else>
-    <Message v-if="error" severity="error">{{ error }}</Message>
-
-    <form class="card" novalidate @submit.prevent="save">
-      <h2>Contact details</h2>
-      <p class="field-hint">Optional — add these if you'd like them on file.</p>
-
-      <div class="field">
-        <label for="email">Email address</label>
-        <InputText
-          id="email"
-          v-model="email"
-          type="email"
-          placeholder="you@example.com"
-          autocomplete="email"
-          autocapitalize="off"
-          spellcheck="false"
-          :invalid="!!emailError"
-          :aria-invalid="!!emailError"
-          :aria-describedby="emailError ? 'email-error' : undefined"
-        />
-        <Message v-if="emailError" id="email-error" severity="error" size="small" variant="simple">
-          {{ emailError }}
-        </Message>
-      </div>
-      <div class="field">
-        <label for="addressLine1">Address line 1</label>
-        <InputText id="addressLine1" v-model="addressLine1" autocomplete="address-line1" />
-      </div>
-      <div class="field">
-        <label for="addressLine2">Address line 2</label>
-        <InputText id="addressLine2" v-model="addressLine2" autocomplete="address-line2" />
-      </div>
-      <div class="row">
-        <div class="field" style="flex: 1; min-width: 8rem">
-          <label for="postalCode">Postal code</label>
-          <InputText id="postalCode" v-model="postalCode" autocomplete="postal-code" />
+    <ul v-else class="rows">
+      <EditableRow
+        label="Nickname"
+        :value="auth.nickname ?? ''"
+        :open="openRow === 'nickname'"
+        :saving="savingNickname"
+        @open="open('nickname')"
+        @cancel="closeRow"
+        @save="saveNickname"
+      >
+        <div class="field">
+          <label for="nickname">Nickname</label>
+          <InputText
+            id="nickname"
+            v-model="nicknameInput"
+            autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            :invalid="!!nicknameError"
+            :aria-invalid="!!nicknameError"
+            :aria-describedby="nicknameError ? 'nickname-error' : undefined"
+          />
+          <Message v-if="nicknameError" id="nickname-error" severity="error" size="small" variant="simple">
+            {{ nicknameError }}
+          </Message>
         </div>
-        <div class="field" style="flex: 2; min-width: 10rem">
-          <label for="city">City</label>
-          <InputText id="city" v-model="city" autocomplete="address-level2" />
+      </EditableRow>
+      <EditableRow
+        label="Email"
+        :value="me?.email || 'Not added'"
+        :open="openRow === 'email'"
+        :saving="saving"
+        @open="open('email')"
+        @cancel="closeRow"
+        @save="saveEmail"
+      >
+        <Message v-if="error" severity="error">{{ error }}</Message>
+        <div class="field">
+          <label for="email">Email address</label>
+          <InputText
+            id="email"
+            v-model="email"
+            type="email"
+            placeholder="you@example.com"
+            autocomplete="email"
+            autocapitalize="off"
+            spellcheck="false"
+            :invalid="!!emailError"
+            :aria-invalid="!!emailError"
+            :aria-describedby="emailError ? 'email-error' : undefined"
+          />
+          <Message v-if="emailError" id="email-error" severity="error" size="small" variant="simple">
+            {{ emailError }}
+          </Message>
         </div>
-      </div>
-      <div class="field">
-        <label for="country">Country</label>
-        <InputText id="country" v-model="country" autocomplete="country-name" />
-      </div>
+      </EditableRow>
+      <EditableRow
+        label="Address"
+        :value="savedAddress || 'Not added'"
+        :open="openRow === 'address'"
+        :saving="saving"
+        @open="open('address')"
+        @cancel="closeRow"
+        @save="saveAddress"
+      >
+        <Message v-if="error" severity="error">{{ error }}</Message>
+        <div class="field">
+          <label for="addressLine1">Address line 1</label>
+          <InputText id="addressLine1" v-model="addressLine1" autocomplete="address-line1" />
+        </div>
+        <div class="field">
+          <label for="addressLine2">Address line 2</label>
+          <InputText id="addressLine2" v-model="addressLine2" autocomplete="address-line2" />
+        </div>
+        <div class="row">
+          <div class="field" style="flex: 1; min-width: 8rem">
+            <label for="postalCode">Postal code</label>
+            <InputText id="postalCode" v-model="postalCode" autocomplete="postal-code" />
+          </div>
+          <div class="field" style="flex: 2; min-width: 10rem">
+            <label for="city">City</label>
+            <InputText id="city" v-model="city" autocomplete="address-level2" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="country">Country</label>
+          <InputText id="country" v-model="country" autocomplete="country-name" />
+        </div>
+      </EditableRow>
+      <EditableRow
+        label="Password"
+        value="Change password"
+        :open="openRow === 'password'"
+        :saving="changingPassword"
+        @open="open('password')"
+        @cancel="closeRow"
+        @save="changePassword"
+      >
+        <Message v-if="passwordError" severity="error">{{ passwordError }}</Message>
+        <div class="field">
+          <label for="currentPassword">Current password</label>
+          <PasswordInput
+            v-model="currentPassword"
+            input-id="currentPassword"
+            :feedback="false"
+            fluid
+            :invalid="!!currentPasswordError"
+            :input-props="{
+              required: true,
+              autocomplete: 'current-password',
+              'aria-invalid': !!currentPasswordError,
+              'aria-describedby': currentPasswordError ? 'currentPassword-error' : undefined,
+            }"
+          />
+          <Message v-if="currentPasswordError" id="currentPassword-error" severity="error" size="small" variant="simple">
+            {{ currentPasswordError }}
+          </Message>
+        </div>
+        <div class="field">
+          <label for="newPassword">New password</label>
+          <PasswordInput
+            v-model="newPassword"
+            input-id="newPassword"
+            :feedback="false"
+            fluid
+            :invalid="!!newPasswordError"
+            :input-props="{
+              required: true,
+              autocomplete: 'new-password',
+              'aria-invalid': !!newPasswordError,
+              'aria-describedby': newPasswordError ? 'newPassword-error' : undefined,
+            }"
+          />
+          <Message v-if="newPasswordError" id="newPassword-error" severity="error" size="small" variant="simple">
+            {{ newPasswordError }}
+          </Message>
+        </div>
+        <div class="field">
+          <label for="confirmPassword">Confirm new password</label>
+          <PasswordInput
+            v-model="confirmPassword"
+            input-id="confirmPassword"
+            :feedback="false"
+            fluid
+            :invalid="!!confirmPasswordError"
+            :input-props="{
+              required: true,
+              autocomplete: 'new-password',
+              'aria-invalid': !!confirmPasswordError,
+              'aria-describedby': confirmPasswordError ? 'confirmPassword-error' : undefined,
+            }"
+          />
+          <Message v-if="confirmPasswordError" id="confirmPassword-error" severity="error" size="small" variant="simple">
+            {{ confirmPasswordError }}
+          </Message>
+        </div>
+      </EditableRow>
+    </ul>
 
-      <Button type="submit" label="Save changes" :loading="saving" />
-    </form>
-
-    <form class="card" novalidate @submit.prevent="changePassword">
-      <h2>Change password</h2>
-      <Message v-if="passwordError" severity="error">{{ passwordError }}</Message>
-
-      <div class="field">
-        <label for="currentPassword">Current password</label>
-        <PasswordInput
-          v-model="currentPassword"
-          input-id="currentPassword"
-          :feedback="false"
-          fluid
-          :invalid="!!currentPasswordError"
-          :input-props="{
-            required: true,
-            autocomplete: 'current-password',
-            'aria-invalid': !!currentPasswordError,
-            'aria-describedby': currentPasswordError ? 'currentPassword-error' : undefined,
-          }"
-        />
-        <Message v-if="currentPasswordError" id="currentPassword-error" severity="error" size="small" variant="simple">
-          {{ currentPasswordError }}
-        </Message>
-      </div>
-      <div class="field">
-        <label for="newPassword">New password</label>
-        <PasswordInput
-          v-model="newPassword"
-          input-id="newPassword"
-          :feedback="false"
-          fluid
-          :invalid="!!newPasswordError"
-          :input-props="{
-            required: true,
-            autocomplete: 'new-password',
-            'aria-invalid': !!newPasswordError,
-            'aria-describedby': newPasswordError ? 'newPassword-error' : undefined,
-          }"
-        />
-        <Message v-if="newPasswordError" id="newPassword-error" severity="error" size="small" variant="simple">
-          {{ newPasswordError }}
-        </Message>
-      </div>
-      <div class="field">
-        <label for="confirmPassword">Confirm new password</label>
-        <PasswordInput
-          v-model="confirmPassword"
-          input-id="confirmPassword"
-          :feedback="false"
-          fluid
-          :invalid="!!confirmPasswordError"
-          :input-props="{
-            required: true,
-            autocomplete: 'new-password',
-            'aria-invalid': !!confirmPasswordError,
-            'aria-describedby': confirmPasswordError ? 'confirmPassword-error' : undefined,
-          }"
-        />
-        <Message v-if="confirmPasswordError" id="confirmPassword-error" severity="error" size="small" variant="simple">
-          {{ confirmPasswordError }}
-        </Message>
-      </div>
-
-      <Button type="submit" label="Change password" :loading="changingPassword" />
-    </form>
-
-    <div class="card">
-      <h2>Delete account</h2>
-      <template v-if="me?.deletionRequestedAt">
-        <p class="muted">
-          You requested deletion on {{ new Date(me.deletionRequestedAt).toLocaleDateString() }}. An admin will review
-          it.
-        </p>
-        <Button class="icon-btn" severity="secondary" :loading="deletionPending" @click="cancelRequest">
-          <AppIcon name="undo" :size="15" />
-          Cancel request
-        </Button>
-      </template>
-      <template v-else>
-        <p class="field-hint">This flags your account for an admin to review and delete — it isn't instant.</p>
-        <Button class="icon-btn" severity="danger" outlined :disabled="deletionPending" @click="confirmRequestDeletion">
-          <AppIcon name="trash" :size="15" />
-          Request account deletion
-        </Button>
-      </template>
+    <h2 class="apps-title">Your apps</h2>
+    <div class="apps">
+      <a v-for="app in APPS" :key="app.url" :href="app.url" target="_blank" rel="noopener">
+        <strong>{{ app.name }}</strong>
+        <span class="muted">{{ app.about }}</span>
+        <span class="sr-only">(opens in new tab)</span>
+      </a>
     </div>
+
+    <template v-if="me">
+      <div v-if="me.deletionRequestedAt" class="stack">
+        <p class="leaving">You asked to delete your account on {{ shortDate(me.deletionRequestedAt) }}. An admin will review it.</p>
+        <Button class="keep" severity="secondary" label="Keep my account" :loading="deletionPending" @click="cancelRequest" />
+      </div>
+      <button v-else type="button" class="danger-link" :disabled="deletionPending" @click="confirmRequestDeletion">
+        Ask to delete my account
+      </button>
     </template>
   </div>
 </template>
 
 <style scoped>
-.page-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+.joined {
+  margin: 0;
+  font-size: 0.9rem;
+  text-align: right;
 }
-.page-head h1 {
+.apps-title {
+  margin-top: 2rem;
+}
+.apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+.apps a {
+  display: grid;
+  padding: 0.75rem 1rem;
+  border-radius: 0.9rem;
+  background: var(--quiet);
+  color: var(--ink);
+  text-decoration: none;
+}
+.apps a:hover {
+  background: var(--line);
+}
+.apps strong {
+  font-weight: 600;
+}
+.apps .muted {
+  font-size: 0.9rem;
+}
+.leaving {
   margin: 0;
 }
-.apps-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  background: var(--forest);
-  border-color: var(--forest-deep);
-  color: var(--ice);
-}
-.app-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.apps-card h2 {
-  margin-bottom: 0.15rem;
-  color: var(--mint);
-}
-.apps-card .muted {
-  color: rgba(232, 241, 242, 0.72);
-}
-.apps-card :deep(.p-button) {
-  background: var(--mint);
-  border-color: var(--mint);
-  color: var(--ink);
-}
-.apps-card :deep(.p-button:hover) {
-  background: #9fe79e;
-  border-color: #9fe79e;
+.keep {
+  align-self: flex-start;
 }
 </style>

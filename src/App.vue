@@ -1,189 +1,91 @@
 <script setup lang="ts">
-import { ref, useTemplateRef, watch } from 'vue'
+import { useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ConfirmDialog from 'primevue/confirmdialog'
 import Toast from 'primevue/toast'
-import BrandMark from './components/BrandMark.vue'
+import AppIcon from './components/AppIcon.vue'
 import { useAuthStore } from './stores/auth'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
-const menuOpen = ref(false)
 const mainEl = useTemplateRef('main')
 
-watch(() => route.fullPath, () => (menuOpen.value = false))
-
-/** The guest links keep the page's `redirect`, so signing up from a hosted login still ends back at the app. */
-function withRedirect(path: string) {
-  const redirect = route.query.redirect
-  return typeof redirect === 'string' ? { path, query: { redirect } } : path
-}
-
-function logout() {
+function signOut() {
   auth.logout()
-  menuOpen.value = false
   router.push('/login')
 }
 </script>
 
 <template>
-  <ConfirmDialog />
-  <Toast />
+  <ConfirmDialog :style="{ width: 'min(28rem, 92vw)' }" />
+  <Toast :style="{ maxWidth: 'calc(100vw - 2.5rem)' }" />
   <a href="#main" class="skip-link" @click.prevent="mainEl?.focus()">Skip to content</a>
-  <header class="nav" @keydown.esc="menuOpen = false">
-    <div class="nav-bar">
-      <RouterLink to="/" class="brand" @click="menuOpen = false">
-        <BrandMark />
-        Meishi
-      </RouterLink>
-
-      <nav class="links links-desktop" aria-label="Main">
-        <template v-if="auth.isAuthenticated">
-          <RouterLink to="/">Account ({{ auth.nickname }})</RouterLink>
-          <RouterLink v-if="auth.isAdmin" to="/admin">Users</RouterLink>
-          <button type="button" class="ghost" @click="logout">Log out</button>
-        </template>
-        <template v-else>
-          <RouterLink :to="withRedirect('/login')">Log in</RouterLink>
-          <RouterLink :to="withRedirect('/register')">Register</RouterLink>
-        </template>
-      </nav>
-
-      <button
-        type="button"
-        class="menu-btn"
-        :aria-expanded="menuOpen"
-        :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
-        @click="menuOpen = !menuOpen"
-      >
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path v-if="menuOpen" d="M6 6 L18 18 M18 6 L6 18" />
-          <path v-else d="M4 7 H20 M4 12 H20 M4 17 H20" />
-        </svg>
-      </button>
-    </div>
-
-    <nav v-if="menuOpen" class="links links-mobile" aria-label="Main">
-      <template v-if="auth.isAuthenticated">
-        <RouterLink to="/" @click="menuOpen = false">Account ({{ auth.nickname }})</RouterLink>
-        <RouterLink v-if="auth.isAdmin" to="/admin" @click="menuOpen = false">Users</RouterLink>
-        <button type="button" class="ghost" @click="logout">Log out</button>
-      </template>
-      <template v-else>
-        <RouterLink :to="withRedirect('/login')" @click="menuOpen = false">Log in</RouterLink>
-        <RouterLink :to="withRedirect('/register')" @click="menuOpen = false">Register</RouterLink>
-      </template>
-    </nav>
-  </header>
+  <nav v-if="auth.isAuthenticated" class="dock" aria-label="Main">
+    <RouterLink to="/"><AppIcon name="user" :size="22" /><span class="dock-name">Account</span></RouterLink>
+    <RouterLink v-if="auth.isAdmin" to="/admin"><AppIcon name="users" :size="22" /><span class="dock-name">Users</span></RouterLink>
+    <button type="button" @click="signOut"><AppIcon name="sign-out" :size="22" /><span class="dock-name">Sign out</span></button>
+  </nav>
   <main id="main" ref="main" class="main" tabindex="-1">
     <RouterView />
   </main>
-  <footer class="site-footer">
+  <footer v-if="!route.meta.guestOnly" :class="['site-footer', { 'above-dock': auth.isAuthenticated }]">
     <p>A free hobby project, made to solve problems I have with my own card hobby.</p>
     <RouterLink to="/privacy">About, privacy and cookies</RouterLink>
+    <RouterLink v-if="!auth.isAuthenticated" to="/login">Sign in</RouterLink>
   </footer>
 </template>
 
 <style scoped>
-.nav {
-  background: var(--ink);
-  color: var(--ice);
-  position: sticky;
-  top: 0;
-  z-index: 10;
-}
-.nav-bar {
-  max-width: 60rem;
-  margin: 0 auto;
+.dock {
+  position: fixed;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 20;
   display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.8rem 1.25rem;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1.05rem;
-  color: var(--ice);
-  text-decoration: none;
-  min-height: 2.75rem;
-}
-.links {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-}
-.links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  text-decoration: none;
-  color: var(--nav-muted);
-  font-weight: 500;
-}
-.links a:hover,
-.links a.router-link-active {
-  color: var(--ice);
-}
-.links a.router-link-active {
-  border-bottom: 2px solid var(--mint);
-}
-/* Log out is an action, not a destination — no underline, a quiet outline instead. */
-.links .ghost {
-  background: none;
-  color: var(--nav-muted);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  min-height: 2.75rem;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid rgba(232, 241, 242, 0.25);
-  border-radius: 0.5rem;
-  font-size: 0.9rem;
-}
-.links .ghost:hover {
-  background: rgba(232, 241, 242, 0.1);
-}
-
-.links-desktop {
-  margin-left: auto;
-}
-.menu-btn {
-  display: none;
-  margin-left: auto;
-  background: none;
-  border: none;
-  color: var(--ice);
-  padding: 0.4rem;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  border-radius: 0.5rem;
-  cursor: pointer;
-}
-.menu-btn:hover {
-  background: rgba(232, 241, 242, 0.1);
-}
-.links-mobile a {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-}
-.links-mobile {
-  flex-direction: column;
-  align-items: flex-start;
   gap: 0.25rem;
-  padding: 0.25rem 1.25rem 1.1rem;
-  border-top: 1px solid rgba(232, 241, 242, 0.15);
-  margin-top: 0.25rem;
-  padding-top: 0.9rem;
+  padding: 0.4rem;
+  border-radius: 999px;
+  background: var(--dock);
+  color: var(--dock-ink);
+  box-shadow: 0 10px 30px rgb(10 14 26 / 28%);
+  translate: -50% 0;
 }
-
+.dock a,
+.dock button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 3.25rem;
+  min-height: 3rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: color-mix(in srgb, var(--dock-ink) 72%, var(--dock));
+  font: inherit;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dock a:hover,
+.dock button:hover {
+  color: var(--dock-ink);
+}
+.dock .router-link-exact-active {
+  background: color-mix(in srgb, var(--dock-ink) 18%, var(--dock));
+  color: var(--dock-ink);
+}
+.dock :focus-visible {
+  outline-color: var(--turquoise);
+  outline-offset: -3px;
+}
 .main {
   flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 .main:focus {
   outline: none;
@@ -195,9 +97,11 @@ function logout() {
   justify-content: center;
   gap: 0 1rem;
   padding: 0.75rem 1.25rem;
-  border-top: 1px solid var(--line);
   color: var(--ink-soft);
   font-size: 0.875rem;
+}
+.above-dock {
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }
 .site-footer p {
   margin: 0;
@@ -206,14 +110,16 @@ function logout() {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+  color: inherit;
 }
 
 @media (max-width: 640px) {
-  .links-desktop {
-    display: none;
-  }
-  .menu-btn {
-    display: block;
+  :not(.router-link-exact-active) > .dock-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 </style>

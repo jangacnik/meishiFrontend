@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import PasswordInput from '../components/PasswordInput.vue'
 import Select from 'primevue/select'
-import Tag from 'primevue/tag'
 import Message from 'primevue/message'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import * as api from '../lib/api'
 import type { AdminProfileUpdate, Role, UserSummary } from '../lib/api'
+import { shortDate } from '../lib/dates'
 import { errorMessage } from '../lib/messages'
 import AppIcon from '../components/AppIcon.vue'
 import UserActions from '../components/UserActions.vue'
@@ -28,7 +26,17 @@ const creating = ref(false)
 const createError = ref<string | null>(null)
 const busyUserId = ref<string | null>(null)
 
-const roleOptions: Role[] = ['USER', 'ADMIN']
+const roleOptions: { label: string; value: Role }[] = [
+  { label: 'Member', value: 'USER' },
+  { label: 'Admin', value: 'ADMIN' },
+]
+
+const search = ref('')
+const openUserId = ref<string | null>(null)
+const shownUsers = computed(() => {
+  const wanted = search.value.trim().toLowerCase()
+  return users.value.filter((user) => nameOf(user).toLowerCase().includes(wanted))
+})
 
 const createDialogOpen = ref(false)
 const createRole = ref<Role>('USER')
@@ -116,6 +124,21 @@ async function runRowAction(user: UserSummary, failureSummary: string, action: (
   }
 }
 
+function nameOf(user: UserSummary) {
+  return user.nickname ?? 'Not registered yet'
+}
+
+function roleName(role: Role) {
+  return role === 'ADMIN' ? 'Admin' : 'Member'
+}
+
+function stateOf(user: UserSummary) {
+  const frozen = user.status === 'FROZEN'
+  if (user.deletionRequestedAt) return `${frozen ? 'Frozen, asked' : 'Asked'} to be deleted on ${shortDate(user.deletionRequestedAt)}`
+  if (frozen) return 'Frozen, cannot sign in'
+  return `${roleName(user.role)}, ${user.activated ? 'joined' : 'invited'} ${shortDate(user.createdAt)}`
+}
+
 function changeRole(user: UserSummary, role: Role) {
   return runRowAction(user, 'Failed to update role', async () => {
     if (auth.token) await api.updateUserRole(auth.token, user.id, role)
@@ -126,11 +149,13 @@ function isSelf(user: UserSummary) {
   return user.id === auth.claims?.sub
 }
 
-function confirmRoleChange(user: UserSummary, role: Role) {
+function confirmRoleChange(user: UserSummary) {
+  const role: Role = user.role === 'ADMIN' ? 'USER' : 'ADMIN'
   confirm.require({
     header: 'Change role',
-    message: `Change ${user.nickname ?? '(pending activation)'} to ${role}?`,
+    message: `Change ${nameOf(user)} to ${roleName(role).toLowerCase()}?`,
     acceptLabel: 'Change role',
+    rejectProps: { severity: 'secondary' },
     rejectLabel: 'Cancel',
     accept: () => changeRole(user, role),
   })
@@ -153,12 +178,12 @@ function unfreeze(user: UserSummary) {
 }
 
 function confirmFreeze(user: UserSummary) {
-  const label = user.nickname ?? '(pending activation)'
+  const label = nameOf(user)
   confirm.require({
     header: 'Freeze user',
-    message: `Freeze ${label}? They won't be able to log in to Meishi or any app that uses it until unfrozen.`,
+    message: `Freeze ${label}? They won't be able to sign in to Meishi or any app that uses it until unfrozen.`,
     acceptLabel: 'Freeze',
-    acceptProps: { severity: 'info' },
+    rejectProps: { severity: 'secondary' },
     rejectLabel: 'Cancel',
     accept: () => freeze(user),
   })
@@ -173,41 +198,29 @@ function remove(user: UserSummary) {
 }
 
 function confirmRemove(user: UserSummary) {
-  const label = user.nickname ?? '(pending activation)'
+  const label = nameOf(user)
   confirm.require({
     header: 'Delete user',
     message: `Delete ${label}? This can't be undone.`,
     acceptLabel: 'Delete',
     acceptProps: { severity: 'danger' },
+    rejectProps: { severity: 'secondary' },
     rejectLabel: 'Cancel',
     accept: () => remove(user),
   })
 }
 
 function confirmRemoveRequested(user: UserSummary) {
-  const label = user.nickname ?? '(pending activation)'
+  const label = nameOf(user)
   confirm.require({
     header: 'Delete user',
     message: `${label} requested account deletion. Delete their account now?`,
     acceptLabel: 'Delete user',
     acceptProps: { severity: 'danger' },
+    rejectProps: { severity: 'secondary' },
     rejectLabel: 'Not yet',
     accept: () => remove(user),
   })
-}
-
-// Frozen accounts get a frost-coloured edge so the state reads down the table, not
-// just in the Status column.
-function rowClass(data: UserSummary) {
-  return data.status === 'FROZEN' ? 'row-frozen' : ''
-}
-
-function statusLabel(status: UserSummary['status']) {
-  return status === 'FROZEN' ? 'Frozen' : 'Active'
-}
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString()
 }
 
 function requestRemove(user: UserSummary) {
@@ -286,105 +299,40 @@ onMounted(refresh)
 </script>
 
 <template>
-  <div class="page-wide stack">
-    <h1>Users</h1>
+  <div class="page">
+    <header class="page-head">
+      <h1>Users</h1>
+      <Button label="Add" @click="openCreateDialog" />
+    </header>
     <Message v-if="error" severity="error">
       {{ error }}
-      <Button label="Retry" size="small" severity="secondary" :loading="loading" @click="refresh" />
+      <Button label="Retry" severity="secondary" :loading="loading" @click="refresh" />
     </Message>
 
-    <Button class="icon-btn create-user-btn" @click="openCreateDialog">
-      <AppIcon name="user-plus" :size="15" />
-      Create user
-    </Button>
+    <InputText v-model="search" class="find" type="search" aria-label="Find a user" placeholder="Find a user" autocapitalize="off" spellcheck="false" fluid />
 
-    <div class="table-scroll">
-      <DataTable :value="users" data-key="id" class="users-table" :row-class="rowClass" :loading="loading">
-        <template #empty>No users</template>
-        <Column field="nickname" header="Nickname">
-          <template #body="{ data }">{{ data.nickname ?? '(pending activation)' }}</template>
-        </Column>
-        <Column field="role" header="Role">
-          <template #body="{ data }">
-            <Select
-              :model-value="data.role"
-              :options="roleOptions"
-              :disabled="busyUserId === data.id || isSelf(data)"
-              @update:model-value="(role: Role) => confirmRoleChange(data, role)"
-            />
-          </template>
-        </Column>
-        <Column field="status" header="Status">
-          <template #body="{ data }: { data: UserSummary }">
-            <Tag :severity="data.status === 'FROZEN' ? 'info' : 'success'">
-              <AppIcon v-if="data.status === 'FROZEN'" name="snowflake" :size="12" />
-              {{ statusLabel(data.status) }}
-            </Tag>
-          </template>
-        </Column>
-        <Column field="activated" header="Activated">
-          <template #body="{ data }">
-            <Tag :severity="data.activated ? 'success' : 'warn'" :value="data.activated ? 'yes' : 'no'" />
-          </template>
-        </Column>
-        <Column header="Deletion">
-          <template #body="{ data }: { data: UserSummary }">
-            <Tag v-if="data.deletionRequestedAt" severity="danger">
-              <AppIcon name="trash" :size="12" />
-              requested
-            </Tag>
-            <span v-else class="muted">—</span>
-          </template>
-        </Column>
-        <Column field="createdAt" header="Created">
-          <template #body="{ data }: { data: UserSummary }">{{ formatDate(data.createdAt) }}</template>
-        </Column>
-        <Column header="">
-          <template #body="{ data }: { data: UserSummary }">
-            <UserActions
-              :user="data"
-              :busy="busyUserId === data.id"
-              :is-self="isSelf(data)"
-              @edit="openEditDialog(data)"
-              @set-password="openPasswordDialog(data)"
-              @freeze="confirmFreeze(data)"
-              @unfreeze="unfreeze(data)"
-              @remove="requestRemove(data)"
-            />
-          </template>
-        </Column>
-      </DataTable>
-    </div>
-
-    <p v-if="loading" class="muted users-cards">Loading users...</p>
-    <p v-else-if="users.length === 0" class="muted users-cards">No users</p>
-    <ul v-else class="users-cards stack">
-      <li v-for="user in users" :key="user.id" :class="['card', 'stack', rowClass(user)]">
-        <div class="row">
-          <strong>{{ user.nickname ?? '(pending activation)' }}</strong>
-          <Tag :severity="user.status === 'FROZEN' ? 'info' : 'success'">
-            <AppIcon v-if="user.status === 'FROZEN'" name="snowflake" :size="12" />
-            {{ statusLabel(user.status) }}
-          </Tag>
-          <Tag v-if="!user.activated" severity="warn" value="not activated" />
-          <Tag v-if="user.deletionRequestedAt" severity="danger">
-            <AppIcon name="trash" :size="12" />
-            deletion requested
-          </Tag>
-        </div>
-        <p class="muted">Created {{ formatDate(user.createdAt) }}</p>
-        <Select
-          :model-value="user.role"
-          :options="roleOptions"
-          :disabled="busyUserId === user.id || isSelf(user)"
-          @update:model-value="(role: Role) => confirmRoleChange(user, role)"
-        />
+    <p v-if="loading && users.length === 0" class="muted" role="status">Loading users…</p>
+    <p v-else-if="shownUsers.length === 0 && !error" class="muted">{{ search ? 'Nobody has that name.' : 'No users' }}</p>
+    <ul v-else class="rows">
+      <li v-for="user in shownUsers" :key="user.id">
+        <button
+          type="button"
+          class="row-button"
+          :aria-expanded="openUserId === user.id"
+          @click="openUserId = openUserId === user.id ? null : user.id"
+        >
+          <strong>{{ nameOf(user) }}</strong>
+          <span class="muted">{{ stateOf(user) }}</span>
+          <AppIcon name="chevron-down" :size="18" />
+        </button>
         <UserActions
+          v-if="openUserId === user.id"
           :user="user"
           :busy="busyUserId === user.id"
           :is-self="isSelf(user)"
           @edit="openEditDialog(user)"
           @set-password="openPasswordDialog(user)"
+          @change-role="confirmRoleChange(user)"
           @freeze="confirmFreeze(user)"
           @unfreeze="unfreeze(user)"
           @remove="requestRemove(user)"
@@ -392,30 +340,27 @@ onMounted(refresh)
       </li>
     </ul>
 
-    <Dialog v-model:visible="createDialogOpen" header="Create user" modal :style="{ width: 'min(28rem, 92vw)' }">
+    <Dialog v-model:visible="createDialogOpen" header="Add a user" modal :style="{ width: 'min(28rem, 92vw)' }">
       <form v-if="!createdActivationKey" class="stack" @submit.prevent="submitCreate">
         <Message v-if="createError" severity="error">{{ createError }}</Message>
         <div class="field">
           <label for="role">Role</label>
-          <Select id="role" v-model="createRole" :options="roleOptions" />
+          <Select id="role" v-model="createRole" :options="roleOptions" option-label="label" option-value="value" />
         </div>
         <div class="row">
-          <Button type="submit" class="icon-btn" :loading="creating">
-            <AppIcon name="user-plus" :size="15" />
-            Create
-          </Button>
-          <Button type="button" severity="secondary" outlined label="Cancel" @click="createDialogOpen = false" />
+          <Button type="submit" label="Create" :loading="creating" />
+          <Button type="button" severity="secondary" label="Cancel" @click="createDialogOpen = false" />
         </div>
       </form>
       <div v-else class="stack">
-        <p>User created. Share this registration link. It is shown only once.</p>
+        <p>Send this registration link to the new user. It is shown only once.</p>
         <code>{{ registrationLink }}</code>
         <div class="row">
           <Button class="icon-btn" severity="secondary" @click="copyRegistrationLink">
             <AppIcon :name="copied ? 'check' : 'copy'" />
             {{ copied ? 'Copied' : 'Copy link' }}
           </Button>
-          <Button type="button" severity="secondary" outlined label="Close" @click="createDialogOpen = false" />
+          <Button type="button" severity="secondary" label="Close" @click="createDialogOpen = false" />
         </div>
       </div>
     </Dialog>
@@ -469,11 +414,8 @@ onMounted(refresh)
           <InputText id="editCountry" v-model="editFields.country" />
         </div>
         <div class="row">
-          <Button type="submit" class="icon-btn" :loading="editSaving">
-            <AppIcon name="check" :size="15" />
-            Save
-          </Button>
-          <Button type="button" severity="secondary" outlined label="Cancel" @click="editDialogOpen = false" />
+          <Button type="submit" label="Save" :loading="editSaving" />
+          <Button type="button" severity="secondary" label="Cancel" @click="editDialogOpen = false" />
         </div>
       </form>
     </Dialog>
@@ -492,11 +434,8 @@ onMounted(refresh)
           />
         </div>
         <div class="row">
-          <Button type="submit" class="icon-btn" :loading="passwordSaving">
-            <AppIcon name="key" :size="15" />
-            Set password
-          </Button>
-          <Button type="button" severity="secondary" outlined label="Cancel" @click="passwordDialogOpen = false" />
+          <Button type="submit" label="Set password" :loading="passwordSaving" />
+          <Button type="button" severity="secondary" label="Cancel" @click="passwordDialogOpen = false" />
         </div>
       </form>
     </Dialog>
@@ -504,39 +443,19 @@ onMounted(refresh)
 </template>
 
 <style scoped>
-.page-wide {
-  width: 100%;
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 2rem 1.25rem;
+.find {
+  margin-bottom: 1rem;
 }
-.table-scroll {
-  overflow-x: auto;
+.row-button {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) 1.25rem;
 }
-.create-user-btn {
-  align-self: flex-start;
+.row-button strong {
+  font-weight: 600;
 }
-.users-table :deep(.row-frozen) > td {
-  background: #e4eefa;
+.row-button .muted {
+  font-size: 0.9rem;
 }
-.users-cards {
-  display: none;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.users-cards .row-frozen {
-  border-left: 3px solid var(--frost);
-}
-@media (max-width: 640px) {
-  .table-scroll {
-    display: none;
-  }
-  .users-cards {
-    display: flex;
-  }
-}
-.users-table :deep(.row-frozen) > td:first-child {
-  border-left: 3px solid var(--frost);
+.row-button[aria-expanded='true'] svg {
+  rotate: 180deg;
 }
 </style>

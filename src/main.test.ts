@@ -21,7 +21,7 @@ describe('main', () => {
     await router.isReady()
     await flushPromises()
 
-    expect(document.querySelector('#app .nav')).not.toBeNull()
+    expect(document.querySelector('#app #main')).not.toBeNull()
 
     await vi.waitFor(() => expect(localStorage.getItem('meishi.token')).toBeNull())
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))

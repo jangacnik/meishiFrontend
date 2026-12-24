@@ -4,6 +4,7 @@ import * as api from '../lib/api'
 import { authorizeTarget, cancelUrl } from '../lib/oauthCancel'
 
 const props = defineProps<{ redirect: unknown }>()
+const emit = defineEmits<{ confirmed: [appName: string] }>()
 
 const href = ref<string | null>(null)
 const appName = ref('')
@@ -16,6 +17,7 @@ onMounted(async () => {
     const client = await api.getOAuthClient({ client_id: target.clientId, redirect_uri: target.redirectUri })
     href.value = cancelUrl(target.redirectUri, target.state)
     appName.value = client.name
+    emit('confirmed', client.name)
   } catch {
     href.value = null
   }
