@@ -458,4 +458,17 @@ onMounted(refresh)
 .row-button[aria-expanded='true'] svg {
   rotate: 180deg;
 }
+@media (max-width: 640px) {
+  .row-button {
+    grid-template-columns: minmax(0, 1fr) 1.25rem;
+    row-gap: 0.25rem;
+  }
+  .row-button .muted {
+    grid-row: 2;
+  }
+  .row-button svg {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
 </style>

@@ -434,12 +434,12 @@ const APPS = [
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 0.5rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 .apps a {
   display: grid;
   padding: 0.75rem 1rem;
-  border-radius: 0.9rem;
+  border-radius: 0.75rem;
   background: var(--quiet);
   color: var(--ink);
   text-decoration: none;

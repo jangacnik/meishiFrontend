@@ -46,7 +46,7 @@ defineProps<{ title: string }>()
   width: 56%;
   max-width: 24rem;
   aspect-ratio: 91 / 55;
-  border-radius: 0.65rem;
+  border-radius: 0.5rem;
   background:
     linear-gradient(#17191d 0 0) 14% 30% / 42% 0.8rem no-repeat,
     linear-gradient(#e3e5e9 0 0) 11% 48% / 26% 0.8rem no-repeat,

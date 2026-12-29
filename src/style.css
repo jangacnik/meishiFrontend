@@ -37,17 +37,17 @@
   --p-form-field-hover-border-color: var(--ink);
   --p-form-field-focus-border-color: var(--accent);
   --p-form-field-color: var(--ink);
-  --p-form-field-border-radius: 0.75rem;
+  --p-form-field-border-radius: 0.5rem;
   --p-form-field-shadow: none;
   --p-overlay-modal-background: var(--page);
   --p-overlay-modal-border-color: var(--line);
   --p-overlay-modal-color: var(--ink);
-  --p-overlay-modal-border-radius: 1.25rem;
+  --p-overlay-modal-border-radius: 1rem;
   --p-overlay-select-background: var(--page);
   --p-overlay-select-border-color: var(--line);
   --p-overlay-select-color: var(--ink);
-  --p-button-border-radius: 0.75rem;
-  --p-button-padding-x: 1.1rem;
+  --p-button-border-radius: 0.5rem;
+  --p-button-padding-x: 1rem;
   --p-button-label-font-weight: 600;
   --p-transition-duration: 0s;
 
@@ -192,7 +192,7 @@ a {
   width: 100%;
   max-width: 45rem;
   margin: 0 auto;
-  padding: clamp(1.75rem, 5vw, 3rem) 1.25rem 2rem;
+  padding: clamp(1.5rem, 5vw, 3rem) 1rem 2rem;
 }
 
 .page-head {
@@ -205,7 +205,7 @@ a {
 
 .page-head h1 {
   margin: 0;
-  padding-bottom: 0.2rem;
+  padding-bottom: 0.25rem;
   box-shadow: 0 4px 0 var(--turquoise);
 }
 
@@ -290,7 +290,7 @@ a {
 .field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
   margin-bottom: 1rem;
 }
 
@@ -327,7 +327,7 @@ form > .p-message {
 
 /* Buttons whose content is a slot rather than label+icon props don't get Aura's gap. */
 .icon-btn {
-  gap: 0.45rem;
+  gap: 0.5rem;
   font-weight: 600;
 }
 
@@ -357,8 +357,8 @@ form > .p-message {
 code {
   font-family: ui-monospace, Consolas, monospace;
   background: var(--quiet);
-  border-radius: 0.375rem;
-  padding: 0.35rem 0.6rem;
+  border-radius: 0.25rem;
+  padding: 0.25rem 0.5rem;
   font-size: 0.9rem;
   word-break: break-all;
 }

@@ -44,11 +44,11 @@ function signOut() {
   z-index: 20;
   display: flex;
   gap: 0.25rem;
-  padding: 0.4rem;
-  border-radius: 999px;
+  padding: 0.5rem;
+  border-radius: 1rem;
   background: var(--dock);
   color: var(--dock-ink);
-  box-shadow: 0 10px 30px rgb(10 14 26 / 28%);
+  box-shadow: 0 4px 16px rgb(10 14 26 / 14%);
   translate: -50% 0;
 }
 .dock a,
@@ -61,11 +61,11 @@ function signOut() {
   min-height: 3rem;
   padding: 0 1rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: 0.5rem;
   background: none;
   color: color-mix(in srgb, var(--dock-ink) 72%, var(--dock));
   font: inherit;
-  font-weight: 550;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -96,9 +96,10 @@ function signOut() {
   align-items: center;
   justify-content: center;
   gap: 0 1rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0.75rem 1rem;
   color: var(--ink-soft);
   font-size: 0.875rem;
+  text-align: center;
 }
 .above-dock {
   padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
